@@ -1,0 +1,454 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pixel Art Studio</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#17172b;color:white;
+ font-family:Arial,sans-serif;text-align:center;
+}
+header{padding:20px;background:#252544}
+h1{margin:0;color:#ffe66d}
+button,select,input{
+ padding:9px;border:0;border-radius:7px;
+ margin:4px;cursor:pointer;font-weight:bold;
+}
+button{background:#6555c9;color:white}
+button:hover{background:#8172e8}
+button:disabled{opacity:.4;cursor:not-allowed}
+.panel{
+ background:#252544;border-radius:12px;
+ padding:14px;margin:12px auto;max-width:950px;
+}
+#menu{padding:35px 15px}
+.mode{
+ display:inline-block;width:260px;max-width:90%;
+ padding:25px;margin:10px;border-radius:15px;
+ background:#303052;vertical-align:top;
+}
+.mode h2{color:#ffe66d}
+#studio{display:none}
+#canvas{
+ width:min(480px,90vw);height:min(480px,90vw);
+ background:white;image-rendering:pixelated;
+ border:5px solid #777;touch-action:none;
+ cursor:crosshair;
+}
+#palette{
+ display:flex;flex-wrap:wrap;justify-content:center;
+ gap:4px;max-width:750px;margin:auto;
+}
+.swatch{
+ width:25px;height:25px;border:2px solid #aaa;
+ border-radius:5px;cursor:pointer;
+}
+.swatch.selected{outline:3px solid white}
+.toolbar{display:flex;flex-wrap:wrap;justify-content:center}
+#status{color:#ffe66d;margin:10px}
+</style>
+</head>
+<body>
+
+<header>
+<h1>🎨 PIXEL ART STUDIO</h1>
+<p>Your own little pixel-art world!</p>
+</header>
+
+<div id="menu">
+<h2>Choose a Game Mode</h2>
+
+<div class="mode">
+<h2>🖌️ Free Play</h2>
+<p>Draw whatever you want!</p>
+<p>No challenges. No limits. Just art.</p>
+<button onclick="startFreePlay()">PLAY FREE PLAY</button>
+</div>
+
+<div class="mode">
+<h2>🌐 Multiplayer</h2>
+<p>Draw with friends on different computers.</p>
+<p>Online multiplayer is coming soon!</p>
+<button onclick="showMultiplayerInfo()">MULTIPLAYER</button>
+</div>
+</div>
+
+<div id="studio">
+<div class="panel">
+<h2>🖌️ Free Play Mode</h2>
+<p>Make anything you can imagine!</p>
+<button onclick="backToMenu()">Main Menu</button>
+</div>
+
+<div class="panel">
+<div class="toolbar">
+<label>Tool:
+<select id="tool">
+<option value="pencil">Pencil</option>
+<option value="brush">Paintbrush</option>
+<option value="spray">Spray Paint</option>
+<option value="eraser">Eraser</option>
+<option value="fill">Fill Bucket</option>
+<option value="eyedropper">Eyedropper</option>
+<option value="line">Line</option>
+<option value="rect">Rectangle</option>
+<option value="filledRect">Filled Rectangle</option>
+<option value="circle">Circle</option>
+<option value="filledCircle">Filled Circle</option>
+</select>
+</label>
+
+<label>Brush Size:
+<input type="range" id="brushSize" min="1" max="12" value="1">
+</label>
+
+<label>Grid:
+<input type="checkbox" id="gridToggle" checked>
+</label>
+</div>
+
+<div class="toolbar">
+<button onclick="undo()">↶ Undo</button>
+<button onclick="redo()">↷ Redo</button>
+<button onclick="clearCanvas()">🗑️ Clear</button>
+<button onclick="savePNG()">💾 Save PNG</button>
+</div>
+</div>
+
+<div class="panel">
+<h3>🌈 Colors</h3>
+<div id="palette"></div>
+<br>
+<label>Custom Color:
+<input type="color" id="customColor" value="#ff0000">
+</label>
+<button onclick="addCustomColor()">Add Color</button>
+</div>
+
+<div class="panel">
+<h3>🧱 Pixel Canvas</h3>
+<canvas id="canvas" width="480" height="480"></canvas>
+<p id="status">Ready to create!</p>
+</div>
+
+<div class="panel">
+<h3>Canvas Settings</h3>
+<label>Pixel Size:
+<select id="pixelSize" onchange="changePixelSize()">
+<option value="12">12 × 12</option>
+<option value="16">16 × 16</option>
+<option value="24" selected>24 × 24</option>
+<option value="32">32 × 32</option>
+<option value="48">48 × 48</option>
+<option value="64">64 × 64</option>
+</select>
+</label>
+</div>
+</div>
+
+<script>
+const canvas=document.getElementById("canvas");
+const ctx=canvas.getContext("2d");
+const palette=document.getElementById("palette");
+
+let color="#000000";
+let gridSize=24;
+let pixels=[];
+let history=[];
+let redoHistory=[];
+let drawing=false;
+let startPoint=null;
+let previewImage=null;
+let selectedSwatch=null;
+
+function startFreePlay(){
+ document.getElementById("menu").style.display="none";
+ document.getElementById("studio").style.display="block";
+ initializeCanvas();
+}
+
+function showMultiplayerInfo(){
+ alert("Online multiplayer needs an online server to connect computers. We can add this later!");
+}
+
+function backToMenu(){
+ document.getElementById("studio").style.display="none";
+ document.getElementById("menu").style.display="block";
+}
+
+function initializeCanvas(){
+ pixels=Array.from({length:gridSize},()=>Array(gridSize).fill("#ffffff"));
+ history=[];
+ redoHistory=[];
+ drawCanvas();
+}
+
+function drawCanvas(){
+ ctx.clearRect(0,0,480,480);
+ let size=480/gridSize;
+
+ for(let y=0;y<gridSize;y++){
+  for(let x=0;x<gridSize;x++){
+   ctx.fillStyle=pixels[y][x];
+   ctx.fillRect(x*size,y*size,size,size);
+  }
+ }
+
+ if(document.getElementById("gridToggle").checked){
+  ctx.strokeStyle="rgba(0,0,0,.2)";
+  ctx.lineWidth=.5;
+  for(let i=0;i<=gridSize;i++){
+   ctx.beginPath();
+   ctx.moveTo(i*size,0);
+   ctx.lineTo(i*size,480);
+   ctx.stroke();
+   ctx.beginPath();
+   ctx.moveTo(0,i*size);
+   ctx.lineTo(480,i*size);
+   ctx.stroke();
+  }
+ }
+}
+
+function saveHistory(){
+ history.push(JSON.stringify(pixels));
+ if(history.length>60)history.shift();
+ redoHistory=[];
+}
+
+function undo(){
+ if(!history.length)return;
+ redoHistory.push(JSON.stringify(pixels));
+ pixels=JSON.parse(history.pop());
+ drawCanvas();
+}
+
+function redo(){
+ if(!redoHistory.length)return;
+ history.push(JSON.stringify(pixels));
+ pixels=JSON.parse(redoHistory.pop());
+ drawCanvas();
+}
+
+function clearCanvas(){
+ saveHistory();
+ pixels=Array.from({length:gridSize},()=>Array(gridSize).fill("#ffffff"));
+ drawCanvas();
+}
+
+function changePixelSize(){
+ gridSize=Number(document.getElementById("pixelSize").value);
+ initializeCanvas();
+}
+
+function addColor(hex){
+ const div=document.createElement("div");
+ div.className="swatch";
+ div.style.background=hex;
+ div.title=hex;
+ div.onclick=()=>{
+  color=hex;
+  document.querySelectorAll(".swatch").forEach(s=>s.classList.remove("selected"));
+  div.classList.add("selected");
+ };
+ palette.appendChild(div);
+}
+
+function addCustomColor(){
+ addColor(document.getElementById("customColor").value);
+}
+
+function createPalette(){
+ const colors=[
+ "#000000","#222222","#444444","#666666","#888888","#aaaaaa","#cccccc","#ffffff",
+ "#ff0000","#ff5555","#990000","#ff8800","#ffaa00","#ffff00","#ffff88",
+ "#00aa00","#00ff00","#88ff88","#006600","#008888","#00ffff","#88ffff",
+ "#0000ff","#5555ff","#8888ff","#000088","#8800ff","#bb88ff",
+ "#ff00ff","#ff88ff","#880044","#ff0088","#663300","#aa6633",
+ "#cc9966","#ffcc99","#996633","#663366","#cc66cc"
+ ];
+ colors.forEach(addColor);
+
+ for(let r=0;r<6;r++){
+  for(let g=0;g<6;g++){
+   for(let b=0;b<6;b++){
+    addColor("#"+[r,g,b].map(v=>(v*51).toString(16).padStart(2,"0")).join(""));
+   }
+  }
+ }
+}
+
+createPalette();
+
+function getPosition(e){
+ const rect=canvas.getBoundingClientRect();
+ const x=Math.floor((e.clientX-rect.left)/rect.width*480/(480/gridSize));
+ const y=Math.floor((e.clientY-rect.top)/rect.height*480/(480/gridSize));
+ return {
+  x:Math.max(0,Math.min(gridSize-1,x)),
+  y:Math.max(0,Math.min(gridSize-1,y))
+ };
+}
+
+function setPixel(x,y,c){
+ const size=Math.max(1,Number(document.getElementById("brushSize").value));
+ for(let dy=0;dy<size;dy++){
+  for(let dx=0;dx<size;dx++){
+   if(y+dy<gridSize&&x+dx<gridSize){
+    pixels[y+dy][x+dx]=c;
+   }
+  }
+ }
+}
+
+function paintAt(x,y){
+ const tool=document.getElementById("tool").value;
+
+ if(tool==="eyedropper"){
+  color=pixels[y][x];
+  document.getElementById("customColor").value=color;
+  return;
+ }
+
+ if(tool==="fill"){
+  floodFill(x,y,color);
+  drawCanvas();
+  return;
+ }
+
+ if(tool==="spray"){
+  for(let i=0;i<18;i++){
+   let sx=x+Math.floor(Math.random()*7)-3;
+   let sy=y+Math.floor(Math.random()*7)-3;
+   if(sx>=0&&sy>=0&&sx<gridSize&&sy<gridSize)
+    pixels[sy][sx]=color;
+  }
+ }else{
+  let paintColor=tool==="eraser"?"#ffffff":color;
+  setPixel(x,y,paintColor);
+ }
+
+ drawCanvas();
+}
+
+function floodFill(x,y,newColor){
+ let oldColor=pixels[y][x];
+ if(oldColor===newColor)return;
+
+ let stack=[[x,y]];
+ while(stack.length){
+  let [cx,cy]=stack.pop();
+  if(cx<0||cy<0||cx>=gridSize||cy>=gridSize)continue;
+  if(pixels[cy][cx]!==oldColor)continue;
+
+  pixels[cy][cx]=newColor;
+  stack.push([cx+1,cy],[cx-1,cy],[cx,cy+1],[cx,cy-1]);
+ }
+}
+
+function drawLine(x1,y1,x2,y2){
+ let dx=Math.abs(x2-x1),dy=Math.abs(y2-y1);
+ let sx=x1<x2?1:-1,sy=y1<y2?1:-1;
+ let err=dx-dy;
+
+ while(true){
+  setPixel(x1,y1,color);
+  if(x1===x2&&y1===y2)break;
+  let e2=2*err;
+  if(e2>-dy){err-=dy;x1+=sx}
+  if(e2<dx){err+=dx;y1+=sy}
+ }
+}
+
+function drawShape(a,b,tool){
+ if(tool==="line"){
+  drawLine(a.x,a.y,b.x,b.y);
+ }else if(tool==="rect"||tool==="filledRect"){
+  let left=Math.min(a.x,b.x),right=Math.max(a.x,b.x);
+  let top=Math.min(a.y,b.y),bottom=Math.max(a.y,b.y);
+  for(let y=top;y<=bottom;y++){
+   for(let x=left;x<=right;x++){
+    if(tool==="filledRect"||x===left||x===right||y===top||y===bottom)
+     setPixel(x,y,color);
+   }
+  }
+ }else if(tool==="circle"||tool==="filledCircle"){
+  let radius=Math.max(1,Math.round(Math.hypot(b.x-a.x,b.y-a.y)));
+  for(let y=0;y<gridSize;y++){
+   for(let x=0;x<gridSize;x++){
+    let d=Math.hypot(x-a.x,y-a.y);
+    if(tool==="filledCircle"?d<=radius:Math.abs(d-radius)<1)
+     setPixel(x,y,color);
+   }
+  }
+ }
+ drawCanvas();
+}
+
+canvas.addEventListener("pointerdown",e=>{
+ e.preventDefault();
+ const p=getPosition(e);
+ const tool=document.getElementById("tool").value;
+ saveHistory();
+ drawing=true;
+ startPoint=p;
+ if(["line","rect","filledRect","circle","filledCircle"].includes(tool)){
+  previewImage=JSON.stringify(pixels);
+ }else{
+  paintAt(p.x,p.y);
+ }
+ canvas.setPointerCapture(e.pointerId);
+});
+
+canvas.addEventListener("pointermove",e=>{
+ if(!drawing)return;
+ const p=getPosition(e);
+ const tool=document.getElementById("tool").value;
+
+ if(["line","rect","filledRect","circle","filledCircle"].includes(tool)){
+  pixels=JSON.parse(previewImage);
+  drawShape(startPoint,p,tool);
+ }else{
+  paintAt(p.x,p.y);
+ }
+});
+
+canvas.addEventListener("pointerup",()=>{
+ if(drawing){
+  drawing=false;
+  previewImage=null;
+  drawCanvas();
+  document.getElementById("status").textContent="Nice work! Keep creating!";
+ }
+});
+
+canvas.addEventListener("pointercancel",()=>{
+ drawing=false;
+ previewImage=null;
+ drawCanvas();
+});
+
+document.getElementById("gridToggle").addEventListener("change",drawCanvas);
+
+function savePNG(){
+ const oldGrid=document.getElementById("gridToggle").checked;
+ document.getElementById("gridToggle").checked=false;
+ drawCanvas();
+
+ const link=document.createElement("a");
+ link.download="my-pixel-art.png";
+ link.href=canvas.toDataURL("image/png");
+ link.click();
+
+ document.getElementById("gridToggle").checked=oldGrid;
+ drawCanvas();
+ document.getElementById("status").textContent="Image saved!";
+}
+
+initializeCanvas();
+</script>
+</body>
+</html>
