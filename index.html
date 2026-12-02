@@ -5,50 +5,29 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Pixel Art Studio</title>
+<script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <style>
 *{box-sizing:border-box}
-body{
- margin:0;background:#17172b;color:white;
- font-family:Arial,sans-serif;text-align:center;
-}
+body{margin:0;background:#17172b;color:white;font-family:Arial,sans-serif;text-align:center}
 header{padding:20px;background:#252544}
 h1{margin:0;color:#ffe66d}
-button,select,input{
- padding:9px;border:0;border-radius:7px;
- margin:4px;cursor:pointer;font-weight:bold;
-}
-button{background:#6555c9;color:white}
+button,select,input{padding:9px;margin:4px;border:0;border-radius:7px;font-weight:bold}
+button{background:#6555c9;color:white;cursor:pointer}
 button:hover{background:#8172e8}
-button:disabled{opacity:.4;cursor:not-allowed}
-.panel{
- background:#252544;border-radius:12px;
- padding:14px;margin:12px auto;max-width:950px;
-}
-#menu{padding:35px 15px}
-.mode{
- display:inline-block;width:260px;max-width:90%;
- padding:25px;margin:10px;border-radius:15px;
- background:#303052;vertical-align:top;
-}
+input,select{background:#eee;color:#222}
+.panel{background:#252544;border-radius:12px;padding:15px;margin:12px auto;max-width:950px}
+.mode{display:inline-block;background:#303052;padding:25px;margin:10px;border-radius:15px;width:270px;max-width:90%;vertical-align:top}
 .mode h2{color:#ffe66d}
-#studio{display:none}
-#canvas{
- width:min(480px,90vw);height:min(480px,90vw);
- background:white;image-rendering:pixelated;
- border:5px solid #777;touch-action:none;
- cursor:crosshair;
-}
-#palette{
- display:flex;flex-wrap:wrap;justify-content:center;
- gap:4px;max-width:750px;margin:auto;
-}
-.swatch{
- width:25px;height:25px;border:2px solid #aaa;
- border-radius:5px;cursor:pointer;
-}
+#studio,#onlinePanel{display:none}
+#canvas{width:min(480px,90vw);height:min(480px,90vw);background:white;image-rendering:pixelated;border:5px solid #777;touch-action:none;cursor:crosshair}
+.toolbar{display:flex;flex-wrap:wrap;justify-content:center;align-items:center}
+#palette{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;max-width:750px;margin:auto}
+.swatch{width:25px;height:25px;border:2px solid #aaa;border-radius:5px;cursor:pointer}
 .swatch.selected{outline:3px solid white}
-.toolbar{display:flex;flex-wrap:wrap;justify-content:center}
-#status{color:#ffe66d;margin:10px}
+#status,#connectionStatus{color:#ffe66d;min-height:22px}
+.roomcode{font-size:22px;color:#ffe66d;overflow-wrap:anywhere}
+.small{font-size:13px;color:#bbb}
+.danger{background:#a33}
 </style>
 </head>
 <body>
@@ -58,46 +37,75 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <p>Your own little pixel-art world!</p>
 </header>
 
+<!-- MAIN MENU -->
 <div id="menu">
-<h2>Choose a Game Mode</h2>
+<h2>Choose Your Mode</h2>
 
 <div class="mode">
 <h2>🖌️ Free Play</h2>
-<p>Draw whatever you want!</p>
-<p>No challenges. No limits. Just art.</p>
+<p>Draw anything you want!</p>
+<p>No challenges. No limits.</p>
 <button onclick="startFreePlay()">PLAY FREE PLAY</button>
 </div>
 
 <div class="mode">
 <h2>🌐 Multiplayer</h2>
-<p>Draw with friends on different computers.</p>
-<p>Online multiplayer is coming soon!</p>
-<button onclick="showMultiplayerInfo()">MULTIPLAYER</button>
+<p>Draw with friends on different computers!</p>
+<button onclick="showOnline()">PLAY MULTIPLAYER</button>
 </div>
 </div>
 
+<!-- MULTIPLAYER MENU -->
+<div id="onlinePanel" class="panel">
+<h2>🌐 Online Multiplayer</h2>
+<p>Create a room or join your friend's room.</p>
+
+<button onclick="createRoom()">CREATE ROOM</button>
+
+<hr style="border-color:#555">
+
+<input id="joinCode" placeholder="Enter friend's room code">
+<button onclick="joinRoom()">JOIN ROOM</button>
+
+<p id="connectionStatus">Not connected</p>
+<p class="small">Share your room code with your friend. Both computers need internet access.</p>
+
+<button onclick="backToMenu()">BACK</button>
+</div>
+
+<!-- ART STUDIO -->
 <div id="studio">
+
 <div class="panel">
-<h2>🖌️ Free Play Mode</h2>
-<p>Make anything you can imagine!</p>
-<button onclick="backToMenu()">Main Menu</button>
+<h2 id="modeTitle">🖌️ Free Play</h2>
+<p id="playerStatus">You are drawing!</p>
+
+<div id="roomInfo" style="display:none">
+<p>Your room code:</p>
+<div class="roomcode" id="roomCodeDisplay"></div>
+<button onclick="copyRoomCode()">📋 COPY ROOM CODE</button>
+</div>
+
+<button onclick="backToMenu()">MAIN MENU</button>
+<button id="leaveButton" class="danger" onclick="leaveRoom()" style="display:none">LEAVE ROOM</button>
 </div>
 
 <div class="panel">
 <div class="toolbar">
+
 <label>Tool:
 <select id="tool">
-<option value="pencil">Pencil</option>
-<option value="brush">Paintbrush</option>
-<option value="spray">Spray Paint</option>
-<option value="eraser">Eraser</option>
-<option value="fill">Fill Bucket</option>
-<option value="eyedropper">Eyedropper</option>
-<option value="line">Line</option>
-<option value="rect">Rectangle</option>
-<option value="filledRect">Filled Rectangle</option>
-<option value="circle">Circle</option>
-<option value="filledCircle">Filled Circle</option>
+<option value="pencil">✏️ Pencil</option>
+<option value="brush">🖌️ Paintbrush</option>
+<option value="spray">💨 Spray Paint</option>
+<option value="eraser">🧽 Eraser</option>
+<option value="fill">🪣 Fill Bucket</option>
+<option value="eyedropper">💧 Eyedropper</option>
+<option value="line">📏 Line</option>
+<option value="rect">▭ Rectangle</option>
+<option value="filledRect">🟪 Filled Rectangle</option>
+<option value="circle">⭕ Circle</option>
+<option value="filledCircle">⚫ Filled Circle</option>
 </select>
 </label>
 
@@ -108,6 +116,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <label>Grid:
 <input type="checkbox" id="gridToggle" checked>
 </label>
+
 </div>
 
 <div class="toolbar">
@@ -115,17 +124,19 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <button onclick="redo()">↷ Redo</button>
 <button onclick="clearCanvas()">🗑️ Clear</button>
 <button onclick="savePNG()">💾 Save PNG</button>
+<button onclick="exportArt()">📤 Export Art</button>
+<button onclick="importArt()">📥 Import Art</button>
 </div>
 </div>
 
 <div class="panel">
-<h3>🌈 Colors</h3>
+<h3>🌈 Color Palette</h3>
 <div id="palette"></div>
 <br>
 <label>Custom Color:
 <input type="color" id="customColor" value="#ff0000">
 </label>
-<button onclick="addCustomColor()">Add Color</button>
+<button onclick="addCustomColor()">ADD COLOR</button>
 </div>
 
 <div class="panel">
@@ -147,6 +158,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 </select>
 </label>
 </div>
+
 </div>
 
 <script>
@@ -161,26 +173,267 @@ let history=[];
 let redoHistory=[];
 let drawing=false;
 let startPoint=null;
-let previewImage=null;
-let selectedSwatch=null;
+let previewBase=null;
 
-function startFreePlay(){
- document.getElementById("menu").style.display="none";
- document.getElementById("studio").style.display="block";
- initializeCanvas();
+let peer=null;
+let connection=null;
+let multiplayer=false;
+let isHost=false;
+let remoteUpdating=false;
+
+function setStatus(message){
+ document.getElementById("status").textContent=message;
 }
 
-function showMultiplayerInfo(){
- alert("Online multiplayer needs an online server to connect computers. We can add this later!");
+function showOnline(){
+ document.getElementById("menu").style.display="none";
+ document.getElementById("onlinePanel").style.display="block";
 }
 
 function backToMenu(){
+ if(multiplayer)leaveRoom();
  document.getElementById("studio").style.display="none";
+ document.getElementById("onlinePanel").style.display="none";
  document.getElementById("menu").style.display="block";
 }
 
+function openStudio(online){
+ document.getElementById("menu").style.display="none";
+ document.getElementById("onlinePanel").style.display="none";
+ document.getElementById("studio").style.display="block";
+ document.getElementById("modeTitle").textContent=
+  online?"🌐 Online Multiplayer":"🖌️ Free Play";
+ document.getElementById("roomInfo").style.display=online?"block":"none";
+ document.getElementById("leaveButton").style.display=online?"inline-block":"none";
+}
+
+function startFreePlay(){
+ multiplayer=false;
+ openStudio(false);
+ initializeCanvas();
+ document.getElementById("playerStatus").textContent="You are drawing!";
+}
+
+// ---------------- MULTIPLAYER ----------------
+
+function createRoom(){
+ if(typeof Peer==="undefined"){
+  alert("PeerJS could not load. Check your internet connection.");
+  return;
+ }
+
+ const roomCode="art-"+Math.random().toString(36).slice(2,10);
+
+ document.getElementById("connectionStatus").textContent="Creating room...";
+
+ peer=new Peer(roomCode);
+
+ peer.on("open",id=>{
+  multiplayer=true;
+  isHost=true;
+  connection=null;
+
+  openStudio(true);
+  initializeCanvas();
+
+  document.getElementById("roomCodeDisplay").textContent=id;
+  document.getElementById("playerStatus").textContent="Waiting for your friend...";
+  document.getElementById("connectionStatus").textContent="Room created!";
+ });
+
+ peer.on("connection",conn=>{
+  if(connection){
+   conn.close();
+   return;
+  }
+  setupConnection(conn,true);
+ });
+
+ peer.on("error",err=>{
+  document.getElementById("connectionStatus").textContent=
+   "Error: "+err.type+". Try creating another room.";
+ });
+}
+
+function joinRoom(){
+ const code=document.getElementById("joinCode").value.trim();
+
+ if(!code){
+  alert("Enter a room code!");
+  return;
+ }
+
+ if(typeof Peer==="undefined"){
+  alert("PeerJS could not load. Check your internet connection.");
+  return;
+ }
+
+ document.getElementById("connectionStatus").textContent="Connecting...";
+
+ peer=new Peer();
+
+ peer.on("open",()=>{
+  multiplayer=true;
+  isHost=false;
+
+  const conn=peer.connect(code,{reliable:true});
+  setupConnection(conn,false);
+ });
+
+ peer.on("error",err=>{
+  document.getElementById("connectionStatus").textContent=
+   "Could not connect: "+err.type;
+ });
+}
+
+function setupConnection(conn,hostSide){
+ connection=conn;
+
+ conn.on("open",()=>{
+  openStudio(true);
+
+  document.getElementById("connectionStatus").textContent="🟢 Connected!";
+  document.getElementById("playerStatus").textContent="Your friend is connected! Draw together!";
+
+  if(hostSide){
+   sendData({
+    type:"state",
+    pixels:pixels,
+    gridSize:gridSize
+   });
+  }else{
+   sendData({type:"requestState"});
+  }
+ });
+
+ conn.on("data",data=>{
+  if(!data||typeof data!=="object")return;
+
+  if(data.type==="requestState"&&hostSide){
+   sendData({
+    type:"state",
+    pixels:pixels,
+    gridSize:gridSize
+   });
+  }
+
+  if(data.type==="state"){
+   if(!Array.isArray(data.pixels)||data.pixels.length!==data.gridSize)return;
+
+   remoteUpdating=true;
+   gridSize=data.gridSize;
+   pixels=data.pixels;
+   document.getElementById("pixelSize").value=gridSize;
+   history=[];
+   redoHistory=[];
+   drawCanvas();
+   remoteUpdating=false;
+  }
+
+  if(data.type==="patch"){
+   remoteUpdating=true;
+
+   if(Array.isArray(data.changes)){
+    data.changes.forEach(change=>{
+     const [x,y,c]=change;
+     if(Number.isInteger(x)&&Number.isInteger(y)&&
+        x>=0&&y>=0&&x<gridSize&&y<gridSize&&
+        typeof c==="string"){
+      pixels[y][x]=c;
+     }
+    });
+   }
+
+   drawCanvas();
+   remoteUpdating=false;
+  }
+
+  if(data.type==="clear"){
+   remoteUpdating=true;
+   pixels=data.pixels;
+   drawCanvas();
+   remoteUpdating=false;
+  }
+ });
+
+ conn.on("close",()=>{
+  connection=null;
+  document.getElementById("playerStatus").textContent="Your friend disconnected.";
+  document.getElementById("connectionStatus").textContent="Friend disconnected";
+ });
+
+ conn.on("error",()=>{
+  document.getElementById("connectionStatus").textContent="Connection error.";
+ });
+}
+
+function sendData(data){
+ if(connection&&connection.open){
+  try{
+   connection.send(data);
+  }catch(e){
+   console.error(e);
+  }
+ }
+}
+
+function sendDiff(before){
+ if(!multiplayer||remoteUpdating||!connection||!connection.open)return;
+
+ const changes=[];
+
+ for(let y=0;y<gridSize;y++){
+  for(let x=0;x<gridSize;x++){
+   if(before[y][x]!==pixels[y][x]){
+    changes.push([x,y,pixels[y][x]]);
+   }
+  }
+ }
+
+ if(changes.length){
+  sendData({type:"patch",changes:changes});
+ }
+}
+
+function copyRoomCode(){
+ const code=document.getElementById("roomCodeDisplay").textContent;
+
+ if(navigator.clipboard){
+  navigator.clipboard.writeText(code).then(()=>{
+   document.getElementById("playerStatus").textContent="Room code copied!";
+  }).catch(()=>alert("Your room code is: "+code));
+ }else{
+  alert("Your room code is: "+code);
+ }
+}
+
+function leaveRoom(){
+ if(connection){
+  connection.close();
+  connection=null;
+ }
+
+ if(peer){
+  peer.destroy();
+  peer=null;
+ }
+
+ multiplayer=false;
+ isHost=false;
+
+ document.getElementById("studio").style.display="none";
+ document.getElementById("onlinePanel").style.display="block";
+ document.getElementById("connectionStatus").textContent="You left the room.";
+}
+
+// ---------------- CANVAS ----------------
+
 function initializeCanvas(){
- pixels=Array.from({length:gridSize},()=>Array(gridSize).fill("#ffffff"));
+ pixels=Array.from(
+  {length:gridSize},
+  ()=>Array(gridSize).fill("#ffffff")
+ );
+
  history=[];
  redoHistory=[];
  drawCanvas();
@@ -188,7 +441,8 @@ function initializeCanvas(){
 
 function drawCanvas(){
  ctx.clearRect(0,0,480,480);
- let size=480/gridSize;
+
+ const size=480/gridSize;
 
  for(let y=0;y<gridSize;y++){
   for(let x=0;x<gridSize;x++){
@@ -200,11 +454,13 @@ function drawCanvas(){
  if(document.getElementById("gridToggle").checked){
   ctx.strokeStyle="rgba(0,0,0,.2)";
   ctx.lineWidth=.5;
+
   for(let i=0;i<=gridSize;i++){
    ctx.beginPath();
    ctx.moveTo(i*size,0);
    ctx.lineTo(i*size,480);
    ctx.stroke();
+
    ctx.beginPath();
    ctx.moveTo(0,i*size);
    ctx.lineTo(480,i*size);
@@ -213,47 +469,89 @@ function drawCanvas(){
  }
 }
 
+function clonePixels(){
+ return pixels.map(row=>row.slice());
+}
+
 function saveHistory(){
- history.push(JSON.stringify(pixels));
+ history.push(clonePixels());
+
  if(history.length>60)history.shift();
+
  redoHistory=[];
 }
 
 function undo(){
  if(!history.length)return;
- redoHistory.push(JSON.stringify(pixels));
- pixels=JSON.parse(history.pop());
+
+ redoHistory.push(clonePixels());
+ pixels=history.pop();
+
  drawCanvas();
+ sendFullState();
 }
 
 function redo(){
  if(!redoHistory.length)return;
- history.push(JSON.stringify(pixels));
- pixels=JSON.parse(redoHistory.pop());
+
+ history.push(clonePixels());
+ pixels=redoHistory.pop();
+
  drawCanvas();
+ sendFullState();
+}
+
+function sendFullState(){
+ if(multiplayer){
+  sendData({
+   type:"state",
+   pixels:pixels,
+   gridSize:gridSize
+  });
+ }
 }
 
 function clearCanvas(){
  saveHistory();
- pixels=Array.from({length:gridSize},()=>Array(gridSize).fill("#ffffff"));
+
+ pixels=Array.from(
+  {length:gridSize},
+  ()=>Array(gridSize).fill("#ffffff")
+ );
+
  drawCanvas();
+
+ sendFullState();
 }
 
 function changePixelSize(){
+ saveHistory();
+
  gridSize=Number(document.getElementById("pixelSize").value);
+
  initializeCanvas();
+ sendFullState();
 }
+
+// ---------------- COLORS ----------------
 
 function addColor(hex){
  const div=document.createElement("div");
+
  div.className="swatch";
  div.style.background=hex;
  div.title=hex;
+
  div.onclick=()=>{
   color=hex;
-  document.querySelectorAll(".swatch").forEach(s=>s.classList.remove("selected"));
+
+  document.querySelectorAll(".swatch").forEach(s=>{
+   s.classList.remove("selected");
+  });
+
   div.classList.add("selected");
  };
+
  palette.appendChild(div);
 }
 
@@ -262,20 +560,30 @@ function addCustomColor(){
 }
 
 function createPalette(){
- const colors=[
- "#000000","#222222","#444444","#666666","#888888","#aaaaaa","#cccccc","#ffffff",
- "#ff0000","#ff5555","#990000","#ff8800","#ffaa00","#ffff00","#ffff88",
- "#00aa00","#00ff00","#88ff88","#006600","#008888","#00ffff","#88ffff",
- "#0000ff","#5555ff","#8888ff","#000088","#8800ff","#bb88ff",
- "#ff00ff","#ff88ff","#880044","#ff0088","#663300","#aa6633",
+ const basic=[
+ "#000000","#222222","#444444","#666666","#888888",
+ "#aaaaaa","#cccccc","#ffffff",
+ "#ff0000","#ff5555","#990000",
+ "#ff8800","#ffaa00","#ffff00","#ffff88",
+ "#00aa00","#00ff00","#88ff88","#006600",
+ "#008888","#00ffff","#88ffff",
+ "#0000ff","#5555ff","#8888ff","#000088",
+ "#8800ff","#bb88ff","#ff00ff","#ff88ff",
+ "#880044","#ff0088","#663300","#aa6633",
  "#cc9966","#ffcc99","#996633","#663366","#cc66cc"
  ];
- colors.forEach(addColor);
 
+ basic.forEach(addColor);
+
+ // 216 web-safe colors
  for(let r=0;r<6;r++){
   for(let g=0;g<6;g++){
    for(let b=0;b<6;b++){
-    addColor("#"+[r,g,b].map(v=>(v*51).toString(16).padStart(2,"0")).join(""));
+    const hex="#"+[r,g,b]
+     .map(v=>(v*51).toString(16).padStart(2,"0"))
+     .join("");
+
+    addColor(hex);
    }
   }
  }
@@ -283,21 +591,25 @@ function createPalette(){
 
 createPalette();
 
+// ---------------- DRAWING TOOLS ----------------
+
 function getPosition(e){
  const rect=canvas.getBoundingClientRect();
- const x=Math.floor((e.clientX-rect.left)/rect.width*480/(480/gridSize));
- const y=Math.floor((e.clientY-rect.top)/rect.height*480/(480/gridSize));
- return {
-  x:Math.max(0,Math.min(gridSize-1,x)),
-  y:Math.max(0,Math.min(gridSize-1,y))
+
+ return{
+  x:Math.max(0,Math.min(gridSize-1,
+   Math.floor((e.clientX-rect.left)/rect.width*gridSize))),
+  y:Math.max(0,Math.min(gridSize-1,
+   Math.floor((e.clientY-rect.top)/rect.height*gridSize)))
  };
 }
 
-function setPixel(x,y,c){
- const size=Math.max(1,Number(document.getElementById("brushSize").value));
+function setPixel(x,y,c,brush){
+ const size=brush||1;
+
  for(let dy=0;dy<size;dy++){
   for(let dx=0;dx<size;dx++){
-   if(y+dy<gridSize&&x+dx<gridSize){
+   if(x+dx<gridSize&&y+dy<gridSize){
     pixels[y+dy][x+dx]=c;
    }
   }
@@ -319,45 +631,63 @@ function paintAt(x,y){
   return;
  }
 
+ const brush=Number(document.getElementById("brushSize").value);
+
  if(tool==="spray"){
-  for(let i=0;i<18;i++){
-   let sx=x+Math.floor(Math.random()*7)-3;
-   let sy=y+Math.floor(Math.random()*7)-3;
-   if(sx>=0&&sy>=0&&sx<gridSize&&sy<gridSize)
+  for(let i=0;i<18*brush;i++){
+   const sx=x+Math.floor(Math.random()*(brush*2+1))-brush;
+   const sy=y+Math.floor(Math.random()*(brush*2+1))-brush;
+
+   if(sx>=0&&sy>=0&&sx<gridSize&&sy<gridSize){
     pixels[sy][sx]=color;
+   }
   }
  }else{
-  let paintColor=tool==="eraser"?"#ffffff":color;
-  setPixel(x,y,paintColor);
+  setPixel(x,y,tool==="eraser"?"#ffffff":color,
+   tool==="pencil"?1:brush);
  }
 
  drawCanvas();
 }
 
 function floodFill(x,y,newColor){
- let oldColor=pixels[y][x];
+ const oldColor=pixels[y][x];
+
  if(oldColor===newColor)return;
 
- let stack=[[x,y]];
+ const stack=[[x,y]];
+
  while(stack.length){
-  let [cx,cy]=stack.pop();
+  const [cx,cy]=stack.pop();
+
   if(cx<0||cy<0||cx>=gridSize||cy>=gridSize)continue;
   if(pixels[cy][cx]!==oldColor)continue;
 
   pixels[cy][cx]=newColor;
-  stack.push([cx+1,cy],[cx-1,cy],[cx,cy+1],[cx,cy-1]);
+
+  stack.push(
+   [cx+1,cy],[cx-1,cy],[cx,cy+1],[cx,cy-1]
+  );
  }
 }
 
 function drawLine(x1,y1,x2,y2){
- let dx=Math.abs(x2-x1),dy=Math.abs(y2-y1);
- let sx=x1<x2?1:-1,sy=y1<y2?1:-1;
+ let dx=Math.abs(x2-x1);
+ let dy=Math.abs(y2-y1);
+ let sx=x1<x2?1:-1;
+ let sy=y1<y2?1:-1;
  let err=dx-dy;
 
  while(true){
-  setPixel(x1,y1,color);
+  setPixel(
+   x1,y1,color,
+   Number(document.getElementById("brushSize").value)
+  );
+
   if(x1===x2&&y1===y2)break;
-  let e2=2*err;
+
+  const e2=2*err;
+
   if(e2>-dy){err-=dy;x1+=sx}
   if(e2<dx){err+=dx;y1+=sy}
  }
@@ -366,75 +696,122 @@ function drawLine(x1,y1,x2,y2){
 function drawShape(a,b,tool){
  if(tool==="line"){
   drawLine(a.x,a.y,b.x,b.y);
- }else if(tool==="rect"||tool==="filledRect"){
-  let left=Math.min(a.x,b.x),right=Math.max(a.x,b.x);
-  let top=Math.min(a.y,b.y),bottom=Math.max(a.y,b.y);
+ }
+
+ else if(tool==="rect"||tool==="filledRect"){
+  const left=Math.min(a.x,b.x);
+  const right=Math.max(a.x,b.x);
+  const top=Math.min(a.y,b.y);
+  const bottom=Math.max(a.y,b.y);
+
   for(let y=top;y<=bottom;y++){
    for(let x=left;x<=right;x++){
-    if(tool==="filledRect"||x===left||x===right||y===top||y===bottom)
+    if(
+     tool==="filledRect"||
+     x===left||x===right||y===top||y===bottom
+    ){
      setPixel(x,y,color);
-   }
-  }
- }else if(tool==="circle"||tool==="filledCircle"){
-  let radius=Math.max(1,Math.round(Math.hypot(b.x-a.x,b.y-a.y)));
-  for(let y=0;y<gridSize;y++){
-   for(let x=0;x<gridSize;x++){
-    let d=Math.hypot(x-a.x,y-a.y);
-    if(tool==="filledCircle"?d<=radius:Math.abs(d-radius)<1)
-     setPixel(x,y,color);
+    }
    }
   }
  }
+
+ else if(tool==="circle"||tool==="filledCircle"){
+  const radius=Math.max(1,Math.round(
+   Math.hypot(b.x-a.x,b.y-a.y)
+  ));
+
+  for(let y=0;y<gridSize;y++){
+   for(let x=0;x<gridSize;x++){
+    const distance=Math.hypot(x-a.x,y-a.y);
+
+    if(
+     tool==="filledCircle"
+      ?distance<=radius
+      :Math.abs(distance-radius)<1
+    ){
+     setPixel(x,y,color);
+    }
+   }
+  }
+ }
+
  drawCanvas();
 }
 
+// ---------------- MOUSE AND TOUCH ----------------
+
 canvas.addEventListener("pointerdown",e=>{
  e.preventDefault();
+
  const p=getPosition(e);
  const tool=document.getElementById("tool").value;
+
  saveHistory();
+
  drawing=true;
  startPoint=p;
+
  if(["line","rect","filledRect","circle","filledCircle"].includes(tool)){
-  previewImage=JSON.stringify(pixels);
+  previewBase=clonePixels();
  }else{
+  const before=clonePixels();
+
   paintAt(p.x,p.y);
+  sendDiff(before);
  }
+
  canvas.setPointerCapture(e.pointerId);
 });
 
 canvas.addEventListener("pointermove",e=>{
  if(!drawing)return;
+
  const p=getPosition(e);
  const tool=document.getElementById("tool").value;
 
  if(["line","rect","filledRect","circle","filledCircle"].includes(tool)){
-  pixels=JSON.parse(previewImage);
+  pixels=previewBase.map(row=>row.slice());
+
   drawShape(startPoint,p,tool);
  }else{
+  const before=clonePixels();
+
   paintAt(p.x,p.y);
+  sendDiff(before);
  }
 });
 
-canvas.addEventListener("pointerup",()=>{
- if(drawing){
-  drawing=false;
-  previewImage=null;
-  drawCanvas();
-  document.getElementById("status").textContent="Nice work! Keep creating!";
+canvas.addEventListener("pointerup",e=>{
+ if(!drawing)return;
+
+ const tool=document.getElementById("tool").value;
+
+ if(["line","rect","filledRect","circle","filledCircle"].includes(tool)){
+  const before=previewBase.map(row=>row.slice());
+  sendDiff(before);
  }
+
+ drawing=false;
+ previewBase=null;
+
+ drawCanvas();
+ setStatus("Nice work! Keep creating!");
 });
 
 canvas.addEventListener("pointercancel",()=>{
  drawing=false;
- previewImage=null;
+ previewBase=null;
  drawCanvas();
 });
 
 document.getElementById("gridToggle").addEventListener("change",drawCanvas);
 
+// ---------------- SAVE AND LOAD ----------------
+
 function savePNG(){
  const oldGrid=document.getElementById("gridToggle").checked;
+
  document.getElementById("gridToggle").checked=false;
  drawCanvas();
 
@@ -445,8 +822,83 @@ function savePNG(){
 
  document.getElementById("gridToggle").checked=oldGrid;
  drawCanvas();
- document.getElementById("status").textContent="Image saved!";
+
+ setStatus("Image saved!");
 }
+
+function exportArt(){
+ const data={
+  gridSize:gridSize,
+  pixels:pixels
+ };
+
+ const blob=new Blob(
+  [JSON.stringify(data)],
+  {type:"application/json"}
+ );
+
+ const link=document.createElement("a");
+ link.href=URL.createObjectURL(blob);
+ link.download="my-pixel-art.json";
+ link.click();
+
+ URL.revokeObjectURL(link.href);
+ setStatus("Artwork exported!");
+}
+
+function importArt(){
+ const fileInput=document.createElement("input");
+
+ fileInput.type="file";
+ fileInput.accept=".json,application/json";
+
+ fileInput.onchange=()=>{
+  const file=fileInput.files[0];
+  if(!file)return;
+
+  const reader=new FileReader();
+
+  reader.onload=()=>{
+   try{
+    const data=JSON.parse(reader.result);
+
+    if(
+     !Number.isInteger(data.gridSize)||
+     data.gridSize<1||
+     data.gridSize>64||
+     !Array.isArray(data.pixels)||
+     data.pixels.length!==data.gridSize||
+     !data.pixels.every(row=>
+      Array.isArray(row)&&row.length===data.gridSize&&
+      row.every(c=>typeof c==="string"&&/^#[0-9a-f]{6}$/i.test(c))
+     )
+    ){
+     throw new Error("Invalid artwork file");
+    }
+
+    saveHistory();
+
+    gridSize=data.gridSize;
+    pixels=data.pixels;
+
+    document.getElementById("pixelSize").value=gridSize;
+
+    drawCanvas();
+    sendFullState();
+
+    setStatus("Artwork imported!");
+   }catch(e){
+    alert("That artwork file could not be loaded.");
+   }
+  };
+
+  reader.readAsText(file);
+ };
+
+ fileInput.click();
+}
+
+// ---------------- START ----------------
 
 initializeCanvas();
 </script>
